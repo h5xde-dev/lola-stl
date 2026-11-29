@@ -8,10 +8,10 @@ export const POST = wrap(async (req, { params }) => {
   const deny = await adminOnly(); if (deny) return deny;
   const o = await R.orderById(R.orderIdFromCode((await params).id));
   if (!o) return bad("Заказ не найден", 404);
-  const { action } = await body(req);
+  const { action, reason } = await body(req);
   if (action === "revoke") await R.setStatus(o.id, "revoked");
   else if (action === "open") await R.setStatus(o.id, "paid");
-  else if (action === "resend") await resendOrderLink(o);
+  else if (action === "resend") await resendOrderLink(o, { reason: reason === "broken" ? "broken" : undefined });
   else if (action === "refund") { const r = await refundOrder(o); if (r.error) return bad(r.error); }
   else return bad("Неизвестное действие");
   return json({ ok: true });
