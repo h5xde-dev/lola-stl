@@ -164,7 +164,8 @@ export function AdminHome() {
 
 // ---------- SEO и реквизиты ----------
 export function AdminSeo() {
-  const { s, set } = useStore();
+  const { s, set, admin } = useStore();
+  const seoRole = admin?.role === "seo";
   const seo = s.seo || {}, co = s.company || {};
   const upd = patch => set(p => ({ seo: { ...(p.seo || {}), ...patch } }));
   const updC = patch => set(p => ({ company: { ...(p.company || {}), ...patch } }));
@@ -204,14 +205,14 @@ export function AdminSeo() {
         {f("sameAs", "Ссылки на соцсети магазина", { ph: "https://t.me/lola_stl, https://vk.com/lola_stl", hint: "Через запятую. Попадают в разметку организации — поисковики связывают их с сайтом." })}
         <p className="panel-sub">Индексация включается переменной INDEXING=on на сервере, когда будут заполнены реквизиты (документы — оферта, политика, оплата, возврат — уже на сайте).</p>
       </section>
-      <section className="panel" id="company"><h2>Реквизиты продавца</h2>
+{!seoRole && <section className="panel" id="company"><h2>Реквизиты продавца</h2>
         <p className="panel-sub">Банк проверяет их на сайте перед подключением эквайринга. Показываются в подвале, на страницах «Контакты», «Оферта», «Политика обработки данных» и в чеках.</p>
         {miss.length > 0 && <p className="err">Для эквайринга заполните: {miss.join(", ")}.</p>}
         <div className="fgrid">{c("name", "Продавец", "ИП Иванова Анна Сергеевна", "Как в выписке ЕГРИП: «ИП» и ФИО полностью")}{c("inn", "ИНН", "12 цифр", co.inn && !innOk(co.inn) ? "ИНН не проходит проверку — проверьте цифры" : "")}{c("ogrn", "ОГРНИП", "15 цифр", co.ogrn && !ogrnipOk(co.ogrn) ? "ОГРНИП не проходит проверку — проверьте цифры" : "")}</div>
         {c("address", "Адрес", "Москва, ул. Примерная, д. 1, кв. 1", "Адрес регистрации ИП из выписки ЕГРИП. Показывается на странице «Контакты» и в чеке заказа, в подвале — нет.")}
         <div className="fgrid">{c("email", "Email для покупателей", "shop@greennessx.ru")}{c("phone", "Телефон", "+7 900 000-00-00")}{c("telegram", "Telegram для связи", "@lola_stl")}</div>
         {c("hours", "Когда отвечаете", "Ежедневно с 10:00 до 20:00 по Москве, ответ в течение суток")}
-      </section>
+      </section>}
     </>
   );
 }

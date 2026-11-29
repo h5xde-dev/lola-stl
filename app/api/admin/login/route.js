@@ -15,13 +15,14 @@ export const POST = wrap(async req => {
   if (recent(ip).length >= PER_IP || totalRecent() >= TOTAL)
     return bad("Слишком много попыток входа. Попробуйте через 15 минут.", 429);
   const { login, password } = await body(req);
-  if (!checkAdmin(login, password)) {
+  const role = checkAdmin(login, password);
+  if (!role) {
     fails.set(ip, [...recent(ip), Date.now()]);
     if (fails.size > 5000) fails.clear();
     await new Promise(r => setTimeout(r, 600)); // замедляем подбор
     return bad("Неверный логин или пароль", 401);
   }
   fails.delete(ip);
-  await setAdmin();
-  return json({ ok: true });
+  await setAdmin(role);
+  return json({ ok: true, role });
 });

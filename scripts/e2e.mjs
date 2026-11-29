@@ -267,3 +267,27 @@ ok(firstCard === "lotok-kapli" || firstCard === as.models.find(m => m.id === "p0
 // на странице модели с фото нет нарисованной схемы
 const mp = await (await jar().f("/models/glubina")).text();
 ok(!mp.includes("Схема модели") && mp.includes("model-back"), "у модели с фото нет схемы в галерее, есть кнопка «Назад»");
+
+// сеошник: только тексты и SEO (сервер запущен с SEO_LOGIN / SEO_PASSWORD, иначе пропускаем)
+if (process.env.SEO_PASSWORD) {
+  const seo = jar();
+  const lr = await j(await seo.f("/api/admin/login", { method: "POST", body: JSON.stringify({ login: process.env.SEO_LOGIN, password: process.env.SEO_PASSWORD }) }));
+  ok(lr.role === "seo", "сеошник входит со своим логином");
+  const ss = await j(await seo.f("/api/admin/state"));
+  ok(ss.role === "seo" && ss.orders.length === 0 && ss.promoCodes.length === 0 && ss.models.length > 0, "сеошник видит модели, но не заказы и промокоды");
+  const denied = await Promise.all(["/api/admin/customers", "/api/admin/outbox", "/api/admin/analytics", "/api/admin/tochka"].map(p => seo.f(p).then(r => r.status)));
+  ok(denied.every(s => s === 401), `покупатели, письма, аналитика и оплата сеошнику закрыты (${denied.join(", ")})`);
+  ok((await seo.f("/api/admin/orders/L-1001", { method: "POST", body: JSON.stringify({ action: "resend" }) })).status === 401, "сеошник не трогает заказы");
+  ok((await seo.f("/api/admin/state", { method: "PUT", body: JSON.stringify({ prices: { ...ss.prices, per8: 1 } }) })).status === 403, "сеошник не меняет цены");
+  ok((await seo.f("/api/admin/state", { method: "PUT", body: JSON.stringify({ company: { ...ss.company, name: "x" } }) })).status === 403, "сеошник не меняет реквизиты");
+  const m0 = ss.models[0];
+  await seo.f("/api/admin/state", { method: "PUT", body: JSON.stringify({ modelsChanged: [{ ...m0, desc: "Описание от сеошника", seoTitle: "SEO-заголовок", name: "Взлом", hidden: true, free: true }] }) });
+  const c0 = ss.categories[0];
+  await seo.f("/api/admin/state", { method: "PUT", body: JSON.stringify({ categories: ss.categories.map(c => c.id === c0.id ? { ...c, desc: "Категория от сеошника", name: "Взлом", pricing: "box" } : c) }) });
+  const after = await j(await adm.f("/api/admin/state"));
+  const m1 = after.models.find(m => m.id === m0.id), c1 = after.categories.find(c => c.id === c0.id);
+  ok(m1.desc === "Описание от сеошника" && m1.seoTitle === "SEO-заголовок" && m1.name === m0.name && !!m1.hidden === !!m0.hidden && !!m1.free === !!m0.free, "у модели сеошник меняет только описание и SEO");
+  ok(c1.desc === "Категория от сеошника" && c1.name === c0.name && c1.pricing === c0.pricing, "у категории сеошник меняет только описание и SEO");
+  const me = await j(await seo.f("/api/me"));
+  ok(me.admin === false, "у сеошника нет тестовой оплаты и прав владелицы на сайте");
+}

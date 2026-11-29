@@ -99,8 +99,9 @@ export function AdminShell({ children }) {
   if (auth === "login") return <AdminLogin onDone={() => loadAdmin().then(st => setAuth(st === 200 ? "ok" : "login"))} />;
   if (auth === "error") return <div className="inner-page"><div className="empty-state">Сервер не ответил. Обновите страницу через минуту.</div></div>;
 
+  const seoRole = admin?.role === "seo";
   const tab = ["prices", "orders", "customers", "categories", "promo", "bundles", "outbox", "analytics", "home", "articles", "seo", "payments"].find(t => path.startsWith("/admin/" + t)) || "models";
-  const link = (href, Icon, t, n, k) => <Link href={href} aria-current={tab === k ? "page" : undefined}><Icon size={17} aria-hidden="true" /><span>{t}</span><small>{n}</small></Link>;
+  const link = (href, Icon, t, n, k) => (!seoRole || SEO_TABS.includes(k)) && <Link href={href} aria-current={tab === k ? "page" : undefined}><Icon size={17} aria-hidden="true" /><span>{t}</span><small>{n}</small></Link>;
   return (
     <div className="admin-page">
       <aside className="admin-sidebar">
@@ -117,7 +118,7 @@ export function AdminShell({ children }) {
           {link("/admin/analytics", ChartColumn, "Аналитика", "", "analytics")}
           {link("/admin/home", House, "Главная", "", "home")}
           {link("/admin/articles", Newspaper, "Статьи", (s.articles || []).filter(a => !a.deleted && a.published).length, "articles")}
-          {link("/admin/seo", Search, "SEO и реквизиты", companyMissing(s.company || {}).length ? "!" : "", "seo")}
+          {link("/admin/seo", Search, seoRole ? "SEO" : "SEO и реквизиты", companyMissing(s.company || {}).length ? "!" : "", "seo")}
           {link("/admin/outbox", Mail, "Письма", "", "outbox")}
         </nav>
         <div className={"save-state " + save} role="status">
@@ -127,16 +128,23 @@ export function AdminShell({ children }) {
         <Link href="/" className="back-store" style={{ marginTop: 8 }}><ArrowLeft size={14} /> На сайт</Link>
       </aside>
       <section className="admin-main">
-        {tab !== "seo" && companyMissing(s.company || {}).length > 0 && <div className="adm-banner">Для подключения эквайринга заполните реквизиты продавца: {companyMissing(s.company || {}).join(", ")}. <Link href="/admin/seo#company">Заполнить</Link></div>}
-        {children}
+        {!seoRole && tab !== "seo" && companyMissing(s.company || {}).length > 0 && <div className="adm-banner">Для подключения эквайринга заполните реквизиты продавца: {companyMissing(s.company || {}).join(", ")}. <Link href="/admin/seo#company">Заполнить</Link></div>}
+        {seoRole && !SEO_TABS.includes(tab) ? <div className="empty-state">Этот раздел доступен только владелице магазина. <Link href="/admin">К моделям</Link></div> : children}
       </section>
     </div>
   );
 }
 
 const Eyebrow = () => <span className="eyebrow">Магазин · управление</span>;
+// Разделы, доступные сеошнику (вход SEO_LOGIN): тексты и SEO без заказов, денег и покупателей
+const SEO_TABS = ["models", "categories", "articles", "seo"];
+const useSeoRole = () => useStore().admin?.role === "seo";
 
 export function AdminModels() {
+  if (useSeoRole()) return <AdminSeoModels />;
+  return <AdminModelsFull />;
+}
+function AdminModelsFull() {
   const { s, set, toast, cats } = useStore();
   const [q, setQ] = useState("");
   const L = live(s), hid = L.filter(m => m.hidden).length, mb = L.reduce((a, m) => a + (m.mb || 0), 0);
@@ -218,6 +226,10 @@ export function AdminModels() {
 const newDraft = cats => ({ id: "u" + Date.now().toString(36), slug: "", name: "", category: cats[0]?.id, cat: cats[0]?.pricing || "plant", material: "", tags: [], n: 6, twist: 1, prof: "cone", color: "#9fc7b0", h: .6, r: .26, mb: 0, hidden: true, isNew: true, photos: [], dims: "", print: "", desc: "", custom: true });
 
 export function AdminEditor({ id }) {
+  if (useSeoRole()) return <AdminSeoModel id={id} />;
+  return <AdminEditorFull id={id} />;
+}
+function AdminEditorFull({ id }) {
   const { s, set, byId, toast, cats, admin } = useStore();
   const router = useRouter();
   const isNew = id === "new";
@@ -565,6 +577,10 @@ export function AdminOrders() {
 const blankCat = () => ({ id: "c-" + Date.now().toString(36), slug: "", name: "", single: "", gen: "", pricing: "plant", inMenu: true, desc: "", custom: true });
 
 export function AdminCategories() {
+  if (useSeoRole()) return <AdminSeoCategories />;
+  return <AdminCategoriesFull />;
+}
+function AdminCategoriesFull() {
   const { s, set, cats, toast } = useStore();
   const [edit, setEdit] = useState(null);   // черновик категории
   const [err, setErr] = useState("");
@@ -948,6 +964,89 @@ export function AdminOutbox() {
                   <button type="button" className="mini-btn" style={{ marginTop: 6 }} disabled={again === code} onClick={() => resend(code)}>{again === code ? "Отправляем…" : "Отправить ещё раз"}</button>); })()}</td>
             </tr>))}</tbody>
         </table></div>}
+    </>
+  );
+}
+
+
+// ---------- Режим сеошника ----------
+// Модели: список с отметками, у кого не заполнены описание и SEO, и правка только текстовых полей.
+function AdminSeoModels() {
+  const { s, cats } = useStore();
+  const [q, setQ] = useState(""), [only, setOnly] = useState(false);
+  const list = (s.models || []).filter(m => !m.deleted)
+    .filter(m => !only || !m.desc?.trim())
+    .filter(m => !q.trim() || [m.name, m.slug, ...(m.tags || [])].some(v => String(v || "").toLowerCase().includes(q.trim().toLowerCase())));
+  const empty = (s.models || []).filter(m => !m.deleted && !m.desc?.trim()).length;
+  return (
+    <>
+      <div className="adm-h"><div><Eyebrow /><h1>Модели · тексты и SEO</h1></div></div>
+      <p className="panel-sub">Здесь меняются только описание, метки и SEO-заголовок с описанием. Фото, файлы, цены и порядок — у владелицы магазина.</p>
+      <div className="adm-filter" style={{ alignItems: "center" }}>
+        <button type="button" className="category-tab" aria-pressed={!only} onClick={() => setOnly(false)}>Все</button>
+        <button type="button" className="category-tab" aria-pressed={only} onClick={() => setOnly(true)}>Без описания · {empty}</button>
+        <div className="promo-field" style={{ margin: 0, maxWidth: 320, flex: 1 }}>
+          <label htmlFor="smQ" className="sr-only">Поиск модели</label>
+          <input id="smQ" type="search" placeholder="Название или метка" value={q} onChange={e => setQ(e.target.value)} style={{ textTransform: "none", fontFamily: "var(--f-body)", letterSpacing: 0 }} />
+        </div>
+      </div>
+      <div className="tbl-wrap"><table className="tbl">
+        <thead><tr><th></th><th>Модель</th><th>Описание</th><th>SEO</th><th></th></tr></thead>
+        <tbody>{list.map(m => (
+          <tr key={m.id}>
+            <td style={{ width: 56 }}><div className="thumb"><ModelArt m={m} uid={"sm-" + m.id} /></div></td>
+            <td><b>{m.name}</b><div className="meta">{kindName(m, cats)}{m.hidden ? " · скрыта" : ""}</div></td>
+            <td>{m.desc?.trim() ? <span className="meta">{m.desc.trim().slice(0, 80)}{m.desc.trim().length > 80 ? "…" : ""}</span> : <span className="status-pill warn">нет</span>}</td>
+            <td>{m.seoTitle || m.seoDesc ? <span className="status-pill">задано</span> : <span className="meta">авто</span>}</td>
+            <td><Link href={`/admin/models/${m.id}`} className="mini-btn">Изменить</Link></td>
+          </tr>))}</tbody>
+      </table></div>
+    </>
+  );
+}
+
+function AdminSeoModel({ id }) {
+  const { s, set, byId, cats, toast } = useStore();
+  const router = useRouter();
+  const src = byId[id];
+  const [d, setD] = useState(() => (src ? { desc: src.desc || "", tags: src.tags || [], seoTitle: src.seoTitle || "", seoDesc: src.seoDesc || "" } : null));
+  if (!src || src.deleted || !d) return <div className="empty">Модель не найдена. <Link href="/admin">К списку</Link></div>;
+  const upd = patch => setD(p => ({ ...p, ...patch }));
+  const save = () => {
+    set(p => ({ models: p.models.map(m => (m.id === id ? { ...m, ...d } : m)) }));
+    router.push("/admin");
+    toast("Тексты сохранены.");
+  };
+  return (
+    <>
+      <div className="adm-h"><div><Eyebrow /><h1>{src.name}</h1></div><Link href="/admin" className="mini-btn">← К списку</Link></div>
+      <section className="panel">
+        <div style={{ display: "flex", gap: 16, alignItems: "center", marginBottom: 14 }}>
+          <div className="thumb" style={{ width: 96, height: 96 }}><ModelArt m={src} uid={"se-" + id} /></div>
+          <div><b>{src.name}</b><div className="meta">{kindName(src, cats)} · <Link href={`/models/${src.slug}`} target="_blank">страница на сайте</Link></div></div>
+        </div>
+        <div className="f"><label htmlFor="sDesc">Описание</label><textarea id="sDesc" rows={5} value={d.desc} placeholder="Пара предложений о модели: форма, размер, для чего. Видно на странице модели и в поиске." onChange={e => upd({ desc: e.target.value })} /></div>
+        <div className="f"><label htmlFor="sTags">Метки для поиска</label><input type="text" id="sTags" value={(d.tags || []).join(", ")} placeholder="щупальца, рассада" onChange={e => upd({ tags: e.target.value.split(",").map(t => t.trim().toLowerCase()).filter(Boolean) })} /><small>Через запятую.</small></div>
+        <SeoFields title={d.seoTitle} desc={d.seoDesc} onChange={upd} idp="sm" hintTitle={`${src.name} — STL-модель для 3D-печати`} hintDesc={d.desc || "Описание модели"} />
+        <div className="actions"><button type="button" className="btn primary" onClick={save}>Сохранить</button><Link href="/admin" className="btn">Отмена</Link></div>
+      </section>
+    </>
+  );
+}
+
+// Категории: только описание и SEO, правка сразу сохраняется автоматически
+function AdminSeoCategories() {
+  const { s, set, cats } = useStore();
+  const upd = (id, patch) => set(p => ({ categories: p.categories.map(c => (c.id === id ? { ...c, ...patch } : c)) }));
+  return (
+    <>
+      <div className="adm-h"><div><Eyebrow /><h1>Категории · тексты и SEO</h1></div></div>
+      <p className="panel-sub">Описание показывается на странице категории и попадает в поиск. Изменения сохраняются сами.</p>
+      {cats.map(c => (
+        <section key={c.id} className="panel"><h2>{c.name}</h2>
+          <div className="f"><label htmlFor={"scD" + c.id}>Описание для страницы категории</label><textarea id={"scD" + c.id} rows={3} value={c.desc || ""} onChange={e => upd(c.id, { desc: e.target.value })} /></div>
+          <SeoFields title={c.seoTitle} desc={c.seoDesc} onChange={patch => upd(c.id, patch)} idp={"sc" + c.id} hintTitle={`${c.name} — STL-модели для 3D-печати`} hintDesc={c.desc || "Описание категории"} />
+        </section>))}
     </>
   );
 }
