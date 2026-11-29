@@ -290,9 +290,10 @@ function LinkRequest({ initial = "" }) {
 // Скачивание: сервер проверяет доступ к заказу, пишет журнал и выдаёт ссылку на файл на 5 минут.
 // Начать скачивание. В мини-приложении Telegram — его встроенной загрузкой (или во внешнем браузере):
 // внутри Telegram переход по ссылке на файл часто ничего не делает.
-function startDownload(url, name) {
+function startDownload(url, name, { archive = false } = {}) {
   const abs = new URL(url, location.href).href, w = tgApp();
-  if (w?.downloadFile) { try { w.downloadFile({ url: abs, file_name: name }); return; } catch {} }
+  // Архив собирается на лету и не умеет отдаваться частями — в Telegram его скачивает внешний браузер
+  if (!archive && w?.downloadFile) { try { w.downloadFile({ url: abs, file_name: name }); return; } catch {} }
   if (w?.openLink) { try { w.openLink(abs); return; } catch {} }
   location.href = abs;
 }
@@ -315,7 +316,7 @@ function useDownload(after) {
     const { ok, data } = await api("/api/download-all", { method: "POST", body: JSON.stringify({ order: o.id }) });
     setBusy("");
     if (!ok) { toast(data.error || "Не получилось скачать архив. Попробуйте ещё раз."); after?.(); return; }
-    startDownload(data.url, `lola.stl_${o.id}.zip`);
+    startDownload(data.url, `lola.stl_${o.id}.zip`, { archive: true });
     toast(`Скачивание архива началось: ${data.files} ${plural(data.files, ["файл", "файла", "файлов"])}, около ${data.mb} МБ`);
     setTimeout(() => after?.(), 800);
   };

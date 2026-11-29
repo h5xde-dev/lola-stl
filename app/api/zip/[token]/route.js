@@ -53,6 +53,6 @@ export async function GET(req, { params }) {
   req.signal?.addEventListener("abort", () => { closed = true; zip.abort(); });
   const name = `lola.stl_${orderCode(o.id)}.zip`;
   return new Response(body, {
-    headers: { "Content-Type": "application/zip", "Cache-Control": "private, no-store", "Content-Disposition": `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}` },
+    headers: { "Content-Type": "application/zip", "Cache-Control": "private, no-store", "Accept-Ranges": "none", "Content-Disposition": `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}` },
   });
 }
