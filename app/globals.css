@@ -1378,4 +1378,11 @@ body { background: var(--bg); }
 .heat-row { display: grid; grid-template-columns: 28px repeat(24, minmax(14px, 1fr)); gap: 3px; align-items: center; min-width: 420px; }
 .heat-h, .heat-d { font-size: 11px; color: var(--faint); text-align: center; }
 .heat-d { text-align: left; }
-.heat-c { aspect-ratio: 1; border-radius: 4px; background: color-mix(in srgb, var(--cyan) calc(var(--a) * 100%), rgba(255, 255, 255, .04)); }
+.heat-c { aspect-ratio: 1; border-radius: 4px; padding: 0; border: 0; cursor: pointer; background: color-mix(in srgb, var(--cyan) calc(var(--a) * 100%), rgba(255, 255, 255, .04)); }
+.heat-c:hover, .heat-c.on { outline: 2px solid var(--ink); outline-offset: 1px; }
+.heat-c:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.heat-h.on, .heat-d.on { color: var(--ink); font-weight: 700; }
+.heat-info { min-height: 44px; display: grid; align-content: center; gap: 2px; padding: 6px 10px; margin: 8px 0 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--faint); }
+.heat-info.on { color: var(--ink-2); border-color: var(--cyan); }
+.heat-info b { color: var(--ink); font-weight: 600; }
+.heat { padding: 3px; }

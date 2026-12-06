@@ -414,19 +414,29 @@ function RevenueChart({ series, unit, metric = "revenue" }) {
 // Когда покупают: день недели × час. Насыщенность клетки — число оплаченных заказов, число — в подсказке и подписи.
 const WEEK = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 function Heatmap({ heat }) {
+  const [sel, setSel] = useState(null); // [день, час] под курсором или выбранная касанием
   const max = Math.max(1, ...heat.flat());
   const byHour = Array.from({ length: 24 }, (_, h) => heat.reduce((a, r) => a + r[h], 0));
   const byDay = heat.map(r => r.reduce((a, x) => a + x, 0));
   const bestH = byHour.indexOf(Math.max(...byHour)), bestD = byDay.indexOf(Math.max(...byDay));
+  const hh = h => String(h).padStart(2, "0");
+  const orders = n => `${n} ${plural(n, ["заказ", "заказа", "заказов"])}`;
+  const DAYS = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"];
+  const [d, h] = sel || [];
   return (
     <section className="panel"><h2>Когда покупают</h2>
-      <p className="panel-sub">Оплаченные заказы по дню недели и часу, московское время. Больше всего заказов по дню недели — {["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"][bestD]}, по часу — {String(bestH).padStart(2, "0")}:00–{String(bestH).padStart(2, "0")}:59. Чем ярче клетка, тем больше заказов; число — при наведении.</p>
-      <div className="heat" role="table" aria-label="Заказы по дню недели и часу">
-        <div className="heat-row" role="row"><span role="columnheader" />{byHour.map((_, h) => <span key={h} className="heat-h" role="columnheader">{h % 3 === 0 ? h : ""}</span>)}</div>
-        {heat.map((row, d) => (
-          <div className="heat-row" role="row" key={d}><span className="heat-d" role="rowheader">{WEEK[d]}</span>
-            {row.map((n, h) => <span key={h} role="cell" className="heat-c" title={`${WEEK[d]}, ${String(h).padStart(2, "0")}:00–${String(h).padStart(2, "0")}:59 — ${n} ${plural(n, ["заказ", "заказа", "заказов"])}`}
-              style={{ "--a": n ? .12 + n / max * .88 : 0 }} aria-label={`${n}`} />)}
+      <p className="panel-sub">Оплаченные заказы по дню недели и часу, московское время. Больше всего заказов по дню недели — {DAYS[bestD]}, по часу — {hh(bestH)}:00–{hh(bestH)}:59. Чем ярче клетка, тем больше заказов.</p>
+      <div className={"heat-info" + (sel ? " on" : "")} aria-live="polite">
+        {sel ? <><b>{WEEK[d]}, {hh(h)}:00–{hh(h)}:59 — {orders(heat[d][h])}</b><span>{DAYS[d]} всего: {orders(byDay[d])} · в {hh(h)}:00 по всем дням: {orders(byHour[h])}</span></>
+          : <span>Наведите на клетку или нажмите на неё, чтобы увидеть число заказов</span>}
+      </div>
+      <div className="heat" role="grid" aria-label="Заказы по дню недели и часу" onMouseLeave={() => setSel(null)}>
+        <div className="heat-row" role="row"><span role="columnheader" />{byHour.map((_, x) => <span key={x} className={"heat-h" + (h === x ? " on" : "")} role="columnheader">{x % 3 === 0 ? x : ""}</span>)}</div>
+        {heat.map((row, y) => (
+          <div className="heat-row" role="row" key={y}><span className={"heat-d" + (d === y ? " on" : "")} role="rowheader">{WEEK[y]}</span>
+            {row.map((n, x) => <button key={x} type="button" role="gridcell" className={"heat-c" + (d === y && h === x ? " on" : "")}
+              style={{ "--a": n ? .12 + n / max * .88 : 0 }} aria-label={`${WEEK[y]}, ${hh(x)}:00 — ${orders(n)}`}
+              onMouseEnter={() => setSel([y, x])} onFocus={() => setSel([y, x])} onClick={() => setSel([y, x])} />)}
           </div>
         ))}
       </div>
