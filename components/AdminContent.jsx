@@ -420,7 +420,7 @@ function Heatmap({ heat }) {
   const bestH = byHour.indexOf(Math.max(...byHour)), bestD = byDay.indexOf(Math.max(...byDay));
   return (
     <section className="panel"><h2>Когда покупают</h2>
-      <p className="panel-sub">Оплаченные заказы по дню недели и часу, московское время. Чаще всего — {WEEK[bestD].toLowerCase()}, около {String(bestH).padStart(2, "0")}:00.</p>
+      <p className="panel-sub">Оплаченные заказы по дню недели и часу, московское время. Больше всего заказов по дню недели — {["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"][bestD]}, по часу — {String(bestH).padStart(2, "0")}:00–{String(bestH).padStart(2, "0")}:59. Чем ярче клетка, тем больше заказов; число — при наведении.</p>
       <div className="heat" role="table" aria-label="Заказы по дню недели и часу">
         <div className="heat-row" role="row"><span role="columnheader" />{byHour.map((_, h) => <span key={h} className="heat-h" role="columnheader">{h % 3 === 0 ? h : ""}</span>)}</div>
         {heat.map((row, d) => (
