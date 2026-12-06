@@ -1360,3 +1360,22 @@ body { background: var(--bg); }
 .adm-filter { display: flex; gap: 6px; margin: 6px 0 4px; flex-wrap: wrap; }
 
 .cu-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* аналитика: период, выгрузка, тепловая карта */
+.an-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.an-tools .btn { display: inline-flex; align-items: center; gap: 6px; }
+.an-range { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 14px; }
+.an-range label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.an-range input[type="date"] { padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; font: inherit; color-scheme: dark; }
+.an-note { margin: -4px 0 12px; }
+.panel-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.panel-h h2 { margin: 0; }
+.an-models { display: grid; align-content: start; gap: 8px; }
+.an-models .panel { margin: 0; }
+.an-more { justify-self: start; }
+.share-tbl .tag { margin-left: 6px; }
+.heat { display: grid; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
+.heat-row { display: grid; grid-template-columns: 28px repeat(24, minmax(14px, 1fr)); gap: 3px; align-items: center; min-width: 420px; }
+.heat-h, .heat-d { font-size: 11px; color: var(--faint); text-align: center; }
+.heat-d { text-align: left; }
+.heat-c { aspect-ratio: 1; border-radius: 4px; background: color-mix(in srgb, var(--cyan) calc(var(--a) * 100%), rgba(255, 255, 255, .04)); }

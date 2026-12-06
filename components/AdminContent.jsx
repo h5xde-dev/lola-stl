@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, ImagePlus, Plus, Trash2, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Download, ExternalLink, ImagePlus, Plus, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { api, useStore } from "./Store";
 import { listImages, uploadImage } from "./media";
 import { slugify } from "@/lib/models";
@@ -374,12 +374,14 @@ function Kpi({ label, value, cur, prev, money, note }) {
   );
 }
 
-// Столбики выручки по дням/неделям/месяцам. Одна серия — один цвет; значения — во всплывающей подсказке.
-function RevenueChart({ series, unit }) {
+// Столбики по дням/неделям/месяцам: выручка, заказы, модели или новые покупатели. Одна серия — один цвет; значения — во всплывающей подсказке.
+const METRICS = [["revenue", "Выручка"], ["orders", "Заказы"], ["items", "Модели"], ["newCustomers", "Новые покупатели"]];
+function RevenueChart({ series, unit, metric = "revenue" }) {
   const [hover, setHover] = useState(null);
   const W = 760, H = 220, P = { l: 52, r: 8, t: 12, b: 26 };
-  const max = Math.max(1, ...series.map(x => x.revenue));
-  const step = niceStep(max);
+  const val = x => x[metric] || 0;
+  const max = Math.max(1, ...series.map(val));
+  const step = metric === "revenue" ? niceStep(max) : Math.max(1, Math.round(niceStep(max)));
   const top = Math.ceil(max / step) * step;
   const iw = W - P.l - P.r, ih = H - P.t - P.b;
   const bw = iw / series.length, gap = Math.min(2, bw * .2);
@@ -387,12 +389,13 @@ function RevenueChart({ series, unit }) {
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
   const every = Math.ceil(series.length / 8);
   const h = hover != null ? series[hover] : null;
+  const label = METRICS.find(m => m[0] === metric)?.[1] || "";
   return (
     <div className="chart-wrap">
-      <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Выручка по периодам" onMouseLeave={() => setHover(null)}>
-        {ticks.map(t => <g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className="grid" /><text x={P.l - 8} y={y(t) + 4} className="axis" textAnchor="end">{t >= 1000 ? Math.round(t / 1000) + "k" : t}</text></g>)}
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`${label} по периодам`} onMouseLeave={() => setHover(null)}>
+        {ticks.map(t => <g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className="grid" /><text x={P.l - 8} y={y(t) + 4} className="axis" textAnchor="end">{t >= 1000 ? Math.round(t / 100) / 10 + "k" : t}</text></g>)}
         {series.map((x, i) => {
-          const bx = P.l + i * bw + gap / 2, bh = Math.max(x.revenue ? 2 : 0, ih - (y(x.revenue) - P.t));
+          const bx = P.l + i * bw + gap / 2, bh = Math.max(val(x) ? 2 : 0, ih - (y(val(x)) - P.t));
           return <g key={x.key}>
             {bh > 0 && <path className={"bar" + (hover === i ? " on" : "")} d={roundTop(bx, P.t + ih - bh, Math.max(1, bw - gap), bh, Math.min(4, (bw - gap) / 2))} />}
             <rect x={P.l + i * bw} y={P.t} width={bw} height={ih} fill="transparent" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={-1} />
@@ -401,8 +404,33 @@ function RevenueChart({ series, unit }) {
         })}
       </svg>
       {h && <div className="chart-tip" style={{ left: `${(P.l + hover * bw + bw / 2) / W * 100}%` }}>
-        <b>{unit === "week" ? "Неделя с " : ""}{fmtKey(h.key, unit)}</b><span>{rub(h.revenue)}</span><span>{h.orders} {h.orders === 1 ? "заказ" : "заказов"}</span></div>}
+        <b>{unit === "week" ? "Неделя с " : ""}{fmtKey(h.key, unit)}</b><span>{rub(h.revenue)}</span>
+        <span>{h.orders} {plural(h.orders, ["заказ", "заказа", "заказов"])} · {h.items} {plural(h.items, ["модель", "модели", "моделей"])}</span>
+        {h.newCustomers > 0 && <span>новых покупателей: {h.newCustomers}</span>}{h.free > 0 && <span>бесплатных заказов: {h.free}</span>}</div>}
     </div>
+  );
+}
+
+// Когда покупают: день недели × час. Насыщенность клетки — число оплаченных заказов, число — в подсказке и подписи.
+const WEEK = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+function Heatmap({ heat }) {
+  const max = Math.max(1, ...heat.flat());
+  const byHour = Array.from({ length: 24 }, (_, h) => heat.reduce((a, r) => a + r[h], 0));
+  const byDay = heat.map(r => r.reduce((a, x) => a + x, 0));
+  const bestH = byHour.indexOf(Math.max(...byHour)), bestD = byDay.indexOf(Math.max(...byDay));
+  return (
+    <section className="panel"><h2>Когда покупают</h2>
+      <p className="panel-sub">Оплаченные заказы по дню недели и часу, московское время. Чаще всего — {WEEK[bestD].toLowerCase()}, около {String(bestH).padStart(2, "0")}:00.</p>
+      <div className="heat" role="table" aria-label="Заказы по дню недели и часу">
+        <div className="heat-row" role="row"><span role="columnheader" />{byHour.map((_, h) => <span key={h} className="heat-h" role="columnheader">{h % 3 === 0 ? h : ""}</span>)}</div>
+        {heat.map((row, d) => (
+          <div className="heat-row" role="row" key={d}><span className="heat-d" role="rowheader">{WEEK[d]}</span>
+            {row.map((n, h) => <span key={h} role="cell" className="heat-c" title={`${WEEK[d]}, ${String(h).padStart(2, "0")}:00–${String(h).padStart(2, "0")}:59 — ${n} ${plural(n, ["заказ", "заказа", "заказов"])}`}
+              style={{ "--a": n ? .12 + n / max * .88 : 0 }} aria-label={`${n}`} />)}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 function niceStep(max) {
@@ -431,20 +459,38 @@ function ShareTable({ title, rows, cols, value }) {
   );
 }
 
+const mskToday = () => new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+const ruDate = k => k.split("-").reverse().join(".");
 export function AdminAnalytics() {
   const [days, setDays] = useState(30);
+  const [range, setRange] = useState(null); // { from, to } — свои даты
+  const [draft, setDraft] = useState(() => ({ from: "", to: mskToday() }));
+  const [metric, setMetric] = useState("revenue");
+  const [allModels, setAllModels] = useState(false);
   const [data, setData] = useState(null), [err, setErr] = useState("");
+  const query = range ? `from=${range.from}&to=${range.to}` : `days=${days}`;
   const load = useCallback(async () => {
     setErr("");
-    const { ok, data } = await api(`/api/admin/analytics?days=${days}`);
+    const { ok, data } = await api(`/api/admin/analytics?${query}`);
     if (ok) setData(data); else setErr(data.error || "Не получилось загрузить аналитику");
-  }, [days]);
+  }, [query]);
   useEffect(() => { load(); }, [load]);
   const k = data?.kpi, p = data?.prev;
+  const applyRange = e => { e.preventDefault(); if (draft.from && draft.to && draft.from <= draft.to) setRange({ ...draft }); };
+  const prevNote = p ? "к прошлому периоду такой же длины" : "";
   return (
     <>
       <div className="adm-h"><div><Eyebrow /><h1>Аналитика заказов</h1></div>
-        <div className="seg" role="group" aria-label="Период">{PERIODS.map(([d, t]) => <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>{t}</button>)}</div></div>
+        <div className="an-tools">
+          <div className="seg" role="group" aria-label="Период">{PERIODS.map(([d, t]) => <button key={d} type="button" aria-pressed={!range && days === d} onClick={() => { setRange(null); setDays(d); }}>{t}</button>)}</div>
+          <a className="btn" href={`/api/admin/analytics/xlsx?${query}`} download><Download size={15} aria-hidden="true" /> Скачать Excel</a>
+        </div></div>
+      <form className="an-range" onSubmit={applyRange}>
+        <label>С <input type="date" value={draft.from} max={draft.to || mskToday()} onChange={e => setDraft(d => ({ ...d, from: e.target.value }))} required /></label>
+        <label>по <input type="date" value={draft.to} min={draft.from} max={mskToday()} onChange={e => setDraft(d => ({ ...d, to: e.target.value }))} required /></label>
+        <button type="submit" className={"btn" + (range ? " primary" : "")} disabled={!draft.from || !draft.to || draft.from > draft.to}>Показать</button>
+        {data && <span className="panel-sub">{range ? "Свой период: " : "Период: "}{ruDate(data.period.fromKey)} — {ruDate(data.period.toKey)}</span>}
+      </form>
       {err && <div className="empty-state">{err}</div>}
       {!data ? <div className="skeleton" aria-busy="true">Считаем…</div> : <>
         <div className="stat-row">
@@ -454,33 +500,65 @@ export function AdminAnalytics() {
           <Kpi label="Продано моделей" value={k.items} cur={k.items} prev={p?.items} />
         </div>
         <div className="stat-row">
-          <Kpi label="Оплатили из оформивших" value={Math.round(k.conversion * 100) + "%"} note={`${k.payers} из ${k.people} ${plural(k.people, ["человека", "человек", "человек"])}`} />
           <Kpi label="Покупатели" value={k.customers} note={`новых ${k.newCustomers} · повторных ${k.returning}`} />
+          <Kpi label="Выручка на покупателя" value={rub(k.perCustomer)} cur={k.perCustomer} prev={p?.perCustomer} money />
+          <Kpi label="Моделей в заказе" value={String(k.perOrder).replace(".", ",")} note={`из них подарком по акциям: ${k.gifts}`} />
           <Kpi label="Скидки" value={rub(k.discounts)} cur={k.discounts} prev={p?.discounts} money />
+        </div>
+        <div className="stat-row">
+          <Kpi label="Оплатили из оформивших" value={Math.round(k.conversion * 100) + "%"} note={`${k.payers} из ${k.people} ${plural(k.people, ["человека", "человек", "человек"])}`} />
+          <Kpi label="Не дошли до оплаты" value={k.lostPeople} note={k.lostPeople ? `${plural(k.lostPeople, ["человек", "человека", "человек"])} · заказы на ${rub(k.lostSum)}` : "все оформившие оплатили"} />
+          <Kpi label="Бесплатные модели" value={k.freeItems} note={`${k.freeOrders} ${plural(k.freeOrders, ["заказ", "заказа", "заказов"])}`} />
           <Kpi label="Скачано моделей" value={data.downloadsUnique} note={`нажатий «Скачать»: ${data.downloads}`} />
         </div>
-        <section className="panel"><h2>Выручка {data.period.unit === "day" ? "по дням" : data.period.unit === "week" ? "по неделям" : "по месяцам"}</h2>
-          {k.orders ? <RevenueChart series={data.series} unit={data.period.unit} /> : <p className="panel-sub">За этот период оплаченных заказов нет.</p>}
+        {p && <p className="panel-sub an-note">Проценты — {prevNote}.</p>}
+        <section className="panel"><div className="panel-h"><h2>{METRICS.find(m => m[0] === metric)[1]} {data.period.unit === "day" ? "по дням" : data.period.unit === "week" ? "по неделям" : "по месяцам"}</h2>
+          <div className="seg small" role="group" aria-label="Что показать на графике">{METRICS.map(([m, t]) => <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)}>{t}</button>)}</div></div>
+          {k.orders ? <RevenueChart series={data.series} unit={data.period.unit} metric={metric} /> : <p className="panel-sub">За этот период оплаченных заказов нет.</p>}
           <details className="chart-table"><summary>Таблицей</summary>
-            <table className="share-tbl"><thead><tr><th>Период</th><th className="r">Заказы</th><th className="r">Выручка</th></tr></thead>
-              <tbody>{data.series.filter(x => x.orders).map(x => <tr key={x.key}><td>{fmtKey(x.key, data.period.unit)}</td><td className="r mono">{x.orders}</td><td className="r mono">{rub(x.revenue)}</td></tr>)}</tbody></table>
+            <table className="share-tbl"><thead><tr><th>Период</th><th className="r">Заказы</th><th className="r">Модели</th><th className="r">Новые</th><th className="r">Скидки</th><th className="r">Выручка</th></tr></thead>
+              <tbody>{data.series.filter(x => x.orders || x.free).map(x => <tr key={x.key}><td>{fmtKey(x.key, data.period.unit)}</td><td className="r mono">{x.orders}</td><td className="r mono">{x.items}</td><td className="r mono">{x.newCustomers}</td><td className="r mono">{rub(x.discount)}</td><td className="r mono">{rub(x.revenue)}</td></tr>)}</tbody></table>
           </details>
         </section>
         <div className="an-grid">
-          <ShareTable title="Популярные модели" rows={data.top} value={r => r.count}
-            cols={[["Модель", r => r.name], ["Шт.", r => r.count, 1], ["Из них подарком", r => r.gifts, 1], ["Выручка", r => rub(r.revenue), 1]]} />
+          <AllModels data={data} all={allModels} setAll={setAllModels} query={query} />
           <ShareTable title="Категории" rows={data.categories} value={r => r.revenue}
-            cols={[["Категория", r => r.name], ["Шт.", r => r.count, 1], ["Выручка", r => rub(r.revenue), 1]]} />
+            cols={[["Категория", r => r.name], ["Шт.", r => r.count, 1], ["Подарком", r => r.gifts, 1], ["Выручка", r => rub(r.revenue), 1]]} />
+          <ShareTable title="Лучшие покупатели" rows={data.buyers} value={r => r.revenue}
+            cols={[["Покупатель", r => <>{r.email || r.tg || "—"}{r.isNew && <span className="tag">новый</span>}</>], ["Заказы", r => r.orders, 1], ["Модели", r => r.items, 1], ["Сумма", r => rub(r.revenue), 1]]} />
+          <ShareTable title="Сколько моделей в заказе" rows={data.baskets} value={r => r.orders}
+            cols={[["Моделей", r => r.name], ["Заказы", r => r.orders, 1], ["Выручка", r => rub(r.revenue), 1]]} />
           <ShareTable title="Откуда заказы" rows={data.channels} value={r => r.revenue}
-            cols={[["Канал", r => r.name], ["Заказы", r => r.orders, 1], ["Выручка", r => rub(r.revenue), 1]]} />
-          {data.freeTop?.length > 0 && <ShareTable title={`Бесплатные модели · ${k.freeOrders} ${plural(k.freeOrders, ["заказ", "заказа", "заказов"])}`} rows={data.freeTop} value={r => r.count}
-            cols={[["Модель", r => r.name], ["Взяли", r => r.count, 1]]} />}
+            cols={[["Канал", r => r.name], ["Заказы", r => r.orders, 1], ["Средний чек", r => rub(r.avg), 1], ["Выручка", r => rub(r.revenue), 1]]} />
+          <ShareTable title="Способы оплаты" rows={data.methods} value={r => r.revenue}
+            cols={[["Способ", r => r.name], ["Заказы", r => r.orders, 1], ["Средний чек", r => rub(r.avg), 1], ["Выручка", r => rub(r.revenue), 1]]} />
           <ShareTable title="Промокоды и скидки" rows={data.discounts} value={r => r.orders}
             cols={[["Скидка", r => r.name], ["Заказы", r => r.orders, 1], ["Скидка всего", r => rub(r.discount), 1], ["Выручка", r => rub(r.revenue), 1]]} />
+          {data.freeTop?.length > 0 && <ShareTable title={`Бесплатные модели · ${k.freeOrders} ${plural(k.freeOrders, ["заказ", "заказа", "заказов"])}`} rows={data.freeTop} value={r => r.count}
+            cols={[["Модель", r => r.name], ["Взяли", r => r.count, 1], ["Скачали", r => r.downloads, 1]]} />}
         </div>
-        <p className="panel-sub">Выручка — сумма оплаченных заказов по дате оплаты, московское время. Бесплатные модели не входят в заказы, средний чек и покупателей. «Оплатили из оформивших» — доля людей: кто оформил заказ несколько раз и оплатил один, считается оплатившим.{data.testOrders ? ` Тестовые заказы (${data.testOrders}) не учитываются.` : ""} Не оплачено: {data.statuses.pending} ожидают оплаты, {data.statuses.canceled} отменены (неоплаченные заказы отменяются через час).</p>
+        {k.orders > 0 && <Heatmap heat={data.heat} />}
+        <p className="panel-sub">Выручка — сумма оплаченных заказов по дате оплаты, московское время. Бесплатные модели не входят в заказы, средний чек и покупателей. «Оплатили из оформивших» — доля людей: кто оформил заказ несколько раз и оплатил один, считается оплатившим. «Скачали» — в скольких заказах модель скачана хотя бы раз.{data.testOrders ? ` Тестовые заказы (${data.testOrders}) не учитываются.` : ""} Не оплачено: {data.statuses.pending} ожидают оплаты, {data.statuses.canceled} отменены (неоплаченные заказы отменяются через час). В Excel — те же цифры и полные списки: все модели, покупатели и заказы периода.</p>
       </>}
     </>
+  );
+}
+
+// Популярные модели: первые 10, по кнопке — все проданные за период (подгружаются из выгрузки страницы)
+function AllModels({ data, all, setAll, query }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => { setRows(null); }, [query]);
+  useEffect(() => {
+    if (!all || rows) return;
+    api(`/api/admin/analytics/models?${query}`).then(({ ok, data }) => ok && setRows(data.models));
+  }, [all, rows, query]);
+  const list = all && rows ? rows : data.top;
+  return (
+    <div className="an-models">
+      <ShareTable title={all ? `Все проданные модели · ${data.modelsCount}` : "Популярные модели"} rows={list} value={r => r.count}
+        cols={[["Модель", r => r.name], ["Шт.", r => r.count, 1], ["Подарком", r => r.gifts, 1], ["Скачали", r => r.downloads, 1], ["Выручка", r => rub(r.revenue), 1]]} />
+      {data.modelsCount > 10 && <button type="button" className="mini-btn an-more" onClick={() => setAll(!all)}>{all ? "Свернуть до 10" : `Показать все ${data.modelsCount}`}</button>}
+    </div>
   );
 }
 

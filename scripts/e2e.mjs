@@ -183,6 +183,16 @@ ok(me.orders[0]?.status === "paid" && me.orders[0].items.includes("p05"), "бе�
 const anF = await j(await adm.f("/api/admin/analytics?days=7"));
 ok(anF.kpi.orders === 0 && anF.kpi.revenue === 0 && anF.kpi.freeOrders === 1 && anF.freeTop[0]?.id === "p05" && !anF.top.length,
   "аналитика: бесплатный заказ не считается оплаченным, модель — в «Бесплатных»");
+{
+  const today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+  const anR = await j(await adm.f(`/api/admin/analytics?from=${today}&to=${today}`));
+  ok(anR.period.custom && anR.period.fromKey === today && anR.kpi.freeOrders === 1 && anR.heat.length === 7 && anR.baskets.length === 6, "аналитика: свой период и новые блоки");
+  const x = await adm.f(`/api/admin/analytics/xlsx?from=${today}&to=${today}`);
+  const xb = Buffer.from(await x.arrayBuffer());
+  ok(x.status === 200 && x.headers.get("content-type").includes("spreadsheetml") && xb.slice(0, 2).toString() === "PK" && xb.includes(Buffer.from("xl/worksheets/sheet7.xml")),
+    `выгрузка аналитики в Excel (${xb.length} байт)`);
+  ok((await jar().f("/api/admin/analytics/xlsx")).status === 401 && (await jar().f("/api/admin/analytics/models")).status === 401, "выгрузка только для админа");
+}
 
 // несколько файлов у модели: каждый скачивается отдельно, ключи хранилища не видны на сайте
 as = await j(await adm.f("/api/admin/state"));
@@ -278,8 +288,8 @@ if (process.env.SEO_PASSWORD) {
   ok(lr.role === "seo", "сеошник входит со своим логином");
   const ss = await j(await seo.f("/api/admin/state"));
   ok(ss.role === "seo" && ss.orders.length === 0 && ss.promoCodes.length === 0 && ss.models.length > 0, "сеошник видит модели, но не заказы и промокоды");
-  const denied = await Promise.all(["/api/admin/customers", "/api/admin/outbox", "/api/admin/analytics", "/api/admin/tochka"].map(p => seo.f(p).then(r => r.status)));
-  ok(denied.every(s => s === 401), `покупатели, письма, аналитика и оплата сеошнику закрыты (${denied.join(", ")})`);
+  const denied = await Promise.all(["/api/admin/customers", "/api/admin/outbox", "/api/admin/analytics", "/api/admin/analytics/xlsx", "/api/admin/tochka"].map(p => seo.f(p).then(r => r.status)));
+  ok(denied.every(s => s === 401), `покупатели, письма, аналитика, выгрузка и оплата сеошнику закрыты (${denied.join(", ")})`);
   ok((await seo.f("/api/admin/orders/L-1001", { method: "POST", body: JSON.stringify({ action: "resend" }) })).status === 401, "сеошник не трогает заказы");
   ok((await seo.f("/api/admin/state", { method: "PUT", body: JSON.stringify({ prices: { ...ss.prices, per8: 1 } }) })).status === 403, "сеошник не меняет цены");
   ok((await seo.f("/api/admin/state", { method: "PUT", body: JSON.stringify({ company: { ...ss.company, name: "x" } }) })).status === 403, "сеошник не меняет реквизиты");
