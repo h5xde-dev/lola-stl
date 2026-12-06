@@ -10,7 +10,7 @@ import { listImages, uploadImage } from "./media";
 import { slugify } from "@/lib/models";
 import { companyMissing, DEFAULT_HOME, HOME_SECTIONS, innOk, mergeHome, ogrnipOk } from "@/lib/content";
 import { Markdown, plainText } from "@/lib/md";
-import { rub } from "@/lib/format";
+import { plural, rub } from "@/lib/format";
 import { mergePayments, methodFor, PAY_METHODS } from "@/lib/payments";
 
 const Eyebrow = ({ t = "Магазин · управление" }) => <span className="eyebrow">{t}</span>;
@@ -454,10 +454,10 @@ export function AdminAnalytics() {
           <Kpi label="Продано моделей" value={k.items} cur={k.items} prev={p?.items} />
         </div>
         <div className="stat-row">
-          <Kpi label="Оплатили из оформивших" value={Math.round(k.conversion * 100) + "%"} note={`${k.orders} из ${k.created} заказов`} />
+          <Kpi label="Оплатили из оформивших" value={Math.round(k.conversion * 100) + "%"} note={`${k.payers} из ${k.people} ${plural(k.people, ["человека", "человек", "человек"])}`} />
           <Kpi label="Покупатели" value={k.customers} note={`новых ${k.newCustomers} · повторных ${k.returning}`} />
           <Kpi label="Скидки" value={rub(k.discounts)} cur={k.discounts} prev={p?.discounts} money />
-          <Kpi label="Скачиваний" value={data.downloads} note="по ссылкам заказов и из кабинета" />
+          <Kpi label="Скачано моделей" value={data.downloadsUnique} note={`нажатий «Скачать»: ${data.downloads}`} />
         </div>
         <section className="panel"><h2>Выручка {data.period.unit === "day" ? "по дням" : data.period.unit === "week" ? "по неделям" : "по месяцам"}</h2>
           {k.orders ? <RevenueChart series={data.series} unit={data.period.unit} /> : <p className="panel-sub">За этот период оплаченных заказов нет.</p>}
@@ -473,10 +473,12 @@ export function AdminAnalytics() {
             cols={[["Категория", r => r.name], ["Шт.", r => r.count, 1], ["Выручка", r => rub(r.revenue), 1]]} />
           <ShareTable title="Откуда заказы" rows={data.channels} value={r => r.revenue}
             cols={[["Канал", r => r.name], ["Заказы", r => r.orders, 1], ["Выручка", r => rub(r.revenue), 1]]} />
+          {data.freeTop?.length > 0 && <ShareTable title={`Бесплатные модели · ${k.freeOrders} ${plural(k.freeOrders, ["заказ", "заказа", "заказов"])}`} rows={data.freeTop} value={r => r.count}
+            cols={[["Модель", r => r.name], ["Взяли", r => r.count, 1]]} />}
           <ShareTable title="Промокоды и скидки" rows={data.discounts} value={r => r.orders}
             cols={[["Скидка", r => r.name], ["Заказы", r => r.orders, 1], ["Скидка всего", r => rub(r.discount), 1], ["Выручка", r => rub(r.revenue), 1]]} />
         </div>
-        <p className="panel-sub">Выручка — сумма оплаченных заказов по дате оплаты, московское время.{data.testOrders ? ` Тестовые заказы (${data.testOrders}) не учитываются.` : ""} Не оплачено: {data.statuses.pending} ожидают оплаты, {data.statuses.canceled} отменены (неоплаченные заказы отменяются через час).</p>
+        <p className="panel-sub">Выручка — сумма оплаченных заказов по дате оплаты, московское время. Бесплатные модели не входят в заказы, средний чек и покупателей. «Оплатили из оформивших» — доля людей: кто оформил заказ несколько раз и оплатил один, считается оплатившим.{data.testOrders ? ` Тестовые заказы (${data.testOrders}) не учитываются.` : ""} Не оплачено: {data.statuses.pending} ожидают оплаты, {data.statuses.canceled} отменены (неоплаченные заказы отменяются через час).</p>
       </>}
     </>
   );

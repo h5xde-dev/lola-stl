@@ -157,7 +157,7 @@ ok((await jar().f("/api/admin/media", { method: "POST", body: png })).status ===
 
 // аналитика
 const an = await j(await adm.f("/api/admin/analytics?days=30"));
-ok(an.kpi.orders === 0 && an.testOrders >= 1 && an.series.length >= 30, `аналитика не считает тестовые заказы (${an.testOrders})`);
+ok(an.kpi.orders === 0 && an.kpi.people === 0 && an.kpi.freeOrders === 0 && Number.isInteger(an.downloadsUnique) && an.testOrders >= 1 && an.series.length >= 30, `аналитика не считает тестовые заказы (${an.testOrders})`);
 as = await j(await adm.f("/api/admin/state"));
 ok(as.orders.every(o => o.test) && as.testOrders >= 1, "заказы помечены как тестовые");
 const del = await j(await adm.f("/api/admin/test-orders", { method: "DELETE" }));
@@ -180,6 +180,9 @@ const fo = await j(r);
 ok(r.status === 200 && fo.total === 0 && fo.url.includes("/checkout/return"), "бесплатный заказ оформляется без оплаты");
 me = await j(await F.f("/api/me"));
 ok(me.orders[0]?.status === "paid" && me.orders[0].items.includes("p05"), "бесплатная модель сразу в личном кабинете");
+const anF = await j(await adm.f("/api/admin/analytics?days=7"));
+ok(anF.kpi.orders === 0 && anF.kpi.revenue === 0 && anF.kpi.freeOrders === 1 && anF.freeTop[0]?.id === "p05" && !anF.top.length,
+  "аналитика: бесплатный заказ не считается оплаченным, модель — в «Бесплатных»");
 
 // несколько файлов у модели: каждый скачивается отдельно, ключи хранилища не видны на сайте
 as = await j(await adm.f("/api/admin/state"));
@@ -190,7 +193,7 @@ ok(pub.includes("Поддон.stl") && !pub.includes("models/p05-b.stl"), "на 
 r = await F.f("/api/download", { method: "POST", body: JSON.stringify({ order: fo.code, model: "p05", file: "fb" }) });
 dl = await j(r);
 const fb = await F.f(dl.url);
-ok(r.status === 200 && /romashki_L-\d+_Поддон\.stl/.test(decodeURIComponent(fb.headers.get("content-disposition"))), "второй файл модели скачивается со своим именем");
+ok(r.status === 200 && /romashki_L-\d+_poddon\.stl/.test(fb.headers.get("content-disposition")), "второй файл модели скачивается со своим именем латиницей (Telegram на iPhone не качает кириллицу)");
 ok((await F.f("/api/download", { method: "POST", body: JSON.stringify({ order: fo.code, model: "p05", file: "nope" }) })).status === 404, "несуществующий файл — 404");
 
 // согласия сохраняются в заказе
