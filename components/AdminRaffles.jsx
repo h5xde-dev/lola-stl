@@ -20,7 +20,7 @@ export function AdminRaffles() {
   return (
     <>
       <div className="adm-h"><div><Eyebrow /><h1>Розыгрыши</h1></div><Link href="/admin/raffles/new" className="button button-dark"><Plus size={16} /> Новый розыгрыш</Link></div>
-      <p className="panel-sub">Покупатель сам нажимает «Участвовать» на странице розыгрыша, билеты считаются по его оплаченным заказам. Победителя случайно выбирает сервер.</p>
+      <p className="panel-sub">Участвуют все, у кого есть подходящий оплаченный заказ: кнопку нажимать не нужно. Розыгрыш создаётся здесь, победителя случайно выбирает сервер.</p>
       {err ? <div className="empty-state">{err}</div> : !items ? <div className="skeleton">Загрузка…</div> : !items.length ? <div className="empty-state">Розыгрышей пока нет.</div> :
         <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Розыгрыш</th><th>Покупки</th><th>Состояние</th><th>Участники</th><th></th></tr></thead>
           <tbody>{items.map(r => <tr key={r.id}>
@@ -110,7 +110,7 @@ export function AdminRaffle({ id }) {
       {!isNew && r.status !== "draft" && r.status !== "canceled" && <section className="panel"><h2>Участники · {r.participants.length}</h2>
         {r.participants.length ? <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Покупатель</th><th>Заказы в зачёт</th><th>Сумма</th><th>Билеты</th></tr></thead>
           <tbody>{r.participants.slice(0, 300).map(p => <tr key={p.c}><td>{p.email || p.tg}{p.email && p.tg && <div className="meta">{p.tg}</div>}</td><td className="meta">{p.orders.join(", ") || "подходящих пока нет"}</td><td>{rub(p.sum)}</td><td className="mono">{p.tickets}</td></tr>)}</tbody></table></div>
-          : <p className="panel-sub">Пока никто не нажал «Участвовать».</p>}
+          : <p className="panel-sub">Пока нет заказов, которые дают билеты.</p>}
         <p className="panel-sub">{people(r.participants.length)}, {tickets(r.tickets)}.</p></section>}
 
       <section className="panel"><h2>Что и для кого</h2>
