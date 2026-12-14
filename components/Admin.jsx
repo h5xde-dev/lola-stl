@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, BadgePercent, GripVertical, ChartColumn, ChevronDown, CreditCard, Cloud, CloudOff, FolderTree, House, Layers, LayoutGrid, LogOut, Mail, Newspaper, Plus, ReceiptText, Search, Sparkles, Users } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BadgePercent, GripVertical, ChartColumn, ChevronDown, CreditCard, Cloud, CloudOff, FolderTree, Gift, House, Layers, LayoutGrid, LogOut, Mail, Newspaper, Plus, ReceiptText, Search, Sparkles, Users } from "lucide-react";
 import ModelArt from "./ModelArt";
 import { Brand } from "./Shell";
 import { api, useStore } from "./Store";
@@ -100,7 +100,7 @@ export function AdminShell({ children }) {
   if (auth === "error") return <div className="inner-page"><div className="empty-state">Сервер не ответил. Обновите страницу через минуту.</div></div>;
 
   const seoRole = admin?.role === "seo";
-  const tab = ["prices", "orders", "customers", "categories", "promo", "bundles", "outbox", "analytics", "home", "articles", "seo", "payments"].find(t => path.startsWith("/admin/" + t)) || "models";
+  const tab = ["prices", "raffles", "orders", "customers", "categories", "promo", "bundles", "outbox", "analytics", "home", "articles", "seo", "payments"].find(t => path.startsWith("/admin/" + t)) || "models";
   const link = (href, Icon, t, n, k) => (!seoRole || SEO_TABS.includes(k)) && <Link href={href} aria-current={tab === k ? "page" : undefined}><Icon size={17} aria-hidden="true" /><span>{t}</span><small>{n}</small></Link>;
   return (
     <div className="admin-page">
@@ -113,6 +113,7 @@ export function AdminShell({ children }) {
           {link("/admin/customers", Users, "Покупатели", "", "customers")}
           {link("/admin/prices", Sparkles, "Цены и акции", promo ? "1+1" : "2+1", "prices")}
           {link("/admin/promo", BadgePercent, "Промокоды", (s.promoCodes || []).filter(c => !c.deleted && c.active).length, "promo")}
+          {link("/admin/raffles", Gift, "Розыгрыши", "", "raffles")}
           {link("/admin/bundles", Layers, "Наборы", (s.bundles || []).filter(b => !b.deleted && b.active).length, "bundles")}
           {link("/admin/payments", CreditCard, "Оплата", s.payments?.test ? "тест" : "", "payments")}
           {link("/admin/analytics", ChartColumn, "Аналитика", "", "analytics")}

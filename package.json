@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test lib/pricing.test.mjs",
+    "test": "node --test lib/pricing.test.mjs lib/raffle.test.mjs",
     "e2e": "node scripts/e2e.mjs",
     "tg:setup": "node scripts/tg-setup.mjs",
     "e2e:tochka": "node scripts/e2e-tochka.mjs"

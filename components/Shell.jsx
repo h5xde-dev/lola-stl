@@ -151,7 +151,7 @@ export default function Shell({ children, demo = true }) {
             <div className="wrap footer-in">
               <Brand sub="" />
               <p>Файлы, которые превращаются в вещи.</p>
-              <div className="footer-links"><Link href="/">Каталог</Link>{s.hasArticles && <Link href="/blog">Статьи</Link>}<Link href="/account">Личный кабинет</Link><Link href="/contacts">Контакты</Link></div>
+              <div className="footer-links"><Link href="/">Каталог</Link>{s.hasArticles && <Link href="/blog">Статьи</Link>}{s.raffles?.length > 0 && <Link href="/raffles">Розыгрыши</Link>}<Link href="/account">Личный кабинет</Link><Link href="/contacts">Контакты</Link></div>
               <nav className="footer-legal" aria-label="Документы">
                 <Link href="/offer">Оферта и лицензия</Link><Link href="/privacy">Политика конфиденциальности</Link><Link href="/payment">Оплата и безопасность</Link><Link href="/delivery">Получение заказа</Link><Link href="/refund">Возврат</Link>
               </nav>

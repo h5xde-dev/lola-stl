@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, BadgePercent, Download, Gift, Info, Layers, Link
 import ModelArt from "./ModelArt";
 import ProductCard from "./ProductCard";
 import { api, useServerQuote, useStore } from "./Store";
+import { RaffleCards } from "./Raffle";
 import { fmtDate, fmtDay, models, plural, rub, zipMb } from "@/lib/format";
 import { modelHref } from "@/lib/models";
 import { PAY_METHODS } from "@/lib/payments";
@@ -401,6 +402,7 @@ export function OrderLinkView({ token }) {
       {st.state === "pending" && <div className="empty-state">Ждём подтверждения оплаты — страница обновится сама. Если вы ещё не оплатили: {st.url && <a href={st.url}>перейти к оплате</a>}</div>}
       {st.state === "canceled" && <div className="empty-state">Оплата этого заказа не прошла, деньги не списаны. <Link href="/cart">Вернуться в корзину</Link></div>}
       {st.order && <OrderBlock o={st.order} dl={dl} showLink={false} />}
+      {st.order && <RaffleCards />}
     </div>
   );
 }
@@ -434,6 +436,7 @@ export function AccountView() {
         {who ? <button type="button" className="text-link" style={{ border: 0, background: "none", cursor: "pointer" }} onClick={async () => { await api("/api/auth/logout", { method: "POST" }); location.reload(); }}>Выйти</button>
           : <Link href="/#catalog" className="text-link">В каталог <ArrowRight size={16} /></Link>}
       </div>
+      <RaffleCards />
       <div className="account-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "orders"} onClick={() => setTab("orders")}>Заказы и чеки<small>{orders.length}</small></button>
         <button type="button" role="tab" aria-selected={tab === "favs"} onClick={() => setTab("favs")}>Избранное<small>{favs.length}</small></button>

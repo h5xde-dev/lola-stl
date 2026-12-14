@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowRight, Download, Gift, MailCheck } from "lucide-react";
 import Catalog from "@/components/Catalog";
 import Hero3D from "@/components/Hero3D";
+import { RaffleCards } from "@/components/Raffle";
 import JsonLd from "@/lib/jsonld";
 import { getHome, getModels, getSeo } from "@/lib/server/catalog";
 import { SITE_DESC, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -105,6 +106,8 @@ export default async function Home() {
           })}
         </div>
       </section>}
+
+      <div className="wrap"><RaffleCards /></div>
 
       <section className="wrap section" id="catalog" style={{ scrollMarginTop: 90 }}>
         <div className="section-heading">

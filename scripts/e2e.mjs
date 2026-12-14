@@ -282,6 +282,27 @@ const mp = await (await jar().f("/models/glubina")).text();
 ok(!mp.includes("Схема модели") && mp.includes("model-back"), "у модели с фото нет схемы в галерее, есть кнопка «Назад»");
 
 // сеошник: только тексты и SEO (сервер запущен с SEO_LOGIN / SEO_PASSWORD, иначе пропускаем)
+// розыгрыши: черновик скрыт, участие только по согласию, условия после публикации не меняются, итоги — в срок
+{
+  const day = n => new Date(Date.now() + 3 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+  const post = b => adm.f("/api/admin/raffles", { method: "POST", body: JSON.stringify(b) });
+  const data = { title: "Проверочный розыгрыш", prize: "Набор моделей", from: day(0), to: day(1), drawAt: day(2), rule: "order", winners: 1, replyDays: 7 };
+  ok((await post({ data: { ...data, drawAt: day(1) } })).status === 400, "розыгрыш: итоги раньше окончания не сохранить");
+  const { id } = await j(await post({ data }));
+  const slug = (await j(await adm.f(`/api/admin/raffles?id=${id}`))).slug, page = "/raffles/" + slug, me = "/api/raffles/" + slug;
+  ok((await jar().f(page)).status === 404 && (await jar().f(me)).status === 404, "черновик розыгрыша не виден на сайте");
+  ok((await post({ id, action: "publish" })).status === 200 && (await (await jar().f(page)).text()).includes("Набор моделей"), "розыгрыш опубликован");
+  ok((await jar().f("/api/admin/raffles")).status === 401 && (await jar().f("/api/admin/raffles", { method: "POST", body: JSON.stringify({ id, action: "draw" }) })).status === 401, "управление розыгрышами только для админа");
+  ok((await jar().f(me, { method: "POST", body: JSON.stringify({ agree: true }) })).status === 401, "незнакомый посетитель участвовать не может");
+  ok((await F.f(me, { method: "POST", body: "{}" })).status === 400, "без согласия с условиями участвовать нельзя");
+  const en = await j(await F.f(me, { method: "POST", body: JSON.stringify({ agree: true }) }));
+  ok(en.entered && en.tickets === 0, "покупатель участвует; бесплатный заказ билета не даёт");
+  ok((await post({ id, data: { ...data, winners: 5 } })).status === 400 && (await post({ id, data: { ...data, title: "Новое название" } })).status === 200, "после публикации правила закрыты, название можно менять");
+  ok((await post({ id, action: "draw" })).status === 400, "раньше срока итоги не подвести");
+  ok((await j(await F.f(me, { method: "POST", body: JSON.stringify({ leave: true }) }))).entered === false, "от участия можно отказаться");
+  ok((await post({ id, action: "cancel" })).status === 200 && (await F.f(me, { method: "POST", body: JSON.stringify({ agree: true }) })).status === 400, "в отменённом розыгрыше участвовать нельзя");
+}
+
 if (process.env.SEO_PASSWORD) {
   const seo = jar();
   const lr = await j(await seo.f("/api/admin/login", { method: "POST", body: JSON.stringify({ login: process.env.SEO_LOGIN, password: process.env.SEO_PASSWORD }) }));
