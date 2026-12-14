@@ -100,7 +100,9 @@ npm run dev        # http://localhost:3000
 
 **Как устроена защита файлов:** файлы лежат в закрытом хранилище и выдаются только по уникальной ссылке заказа или из личного кабинета покупателя — без ограничения числа скачиваний. «Скачать» даёт ссылку на файл на 5 минут, имя файла содержит номер заказа, каждое скачивание пишется в журнал (IP, устройство). Владелица видит журнал, может закрыть или снова открыть доступ к заказу и отправить ссылку на заказ ещё раз в разделе «Заказы».
 
-**Экспорт каталога для BunnySplit.** Задайте `BUNNYSPLIT_TOKEN` (`openssl rand -base64 32`) в `.env` на сервере. Каталог отдаёт `GET /api/export/bunnysplit` с заголовком `Authorization: Bearer <токен>` — массив товаров с `id`, `title`, `description`, `price`, `category`, `images` и `files` (подписанные ссылки на STL/ZIP живут 7 дней; при повторной синхронизации BunnySplit узнаёт товары по `id` и не плодит дубли). Без токена эндпоинт отвечает 503.
+**Экспорт каталога для BunnySplit.** В `/opt/lola-stl/.env` задайте `BUNNYSPLIT_TOKEN` (`openssl rand -base64 32`) и пересоздайте контейнер: `docker compose up -d --force-recreate app`. Каталог отдаёт `GET /api/export/bunnysplit` с заголовком `Authorization: Bearer <токен>` — массив товаров с `id`, `title`, `description`, `price`, `category`, `images` и `files` (подписанные ссылки на STL/ZIP живут 7 дней; при повторной синхронизации BunnySplit узнаёт товары по `id` и не плодит дубли). Без токена эндпоинт отвечает 503.
+
+**Swagger.** Тот же `.env`: `SWAGGER_PASSWORD` (`openssl rand -base64 24`), логин по умолчанию `docs` (`SWAGGER_USER`). Страница `https://<домен>/docs` спрашивает этот пароль в браузере. Токен каталога в документацию не вшит — его вводят кнопкой Authorize. Без `SWAGGER_PASSWORD` страница отвечает 503 и снаружи не открывается.
 
 **Проверка локально в рабочей сборке:** `AUTH_SECRET=test ADMIN_LOGIN=lola ADMIN_PASSWORD=lola npm run build && npm start`. В режиме разработки (`npm run dev`) логин и пароль админки — `lola` / `lola`.
 

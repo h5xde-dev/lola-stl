@@ -15,7 +15,11 @@ const nextConfig = {
   // Встроенный Postgres (PGlite) грузит свои файлы сам — его нельзя упаковывать сборщиком.
   serverExternalPackages: ["@electric-sql/pglite"],
   // Фото моделей читаются картинками для соцсетей с диска, их нужно положить в серверную сборку.
-  outputFileTracingIncludes: { "/**/opengraph-image*": ["./public/images/works/**"] },
+  outputFileTracingIncludes: {
+    "/**/opengraph-image*": ["./public/images/works/**"],
+    "/docs": ["./node_modules/swagger-ui-dist/swagger-ui-bundle.js", "./node_modules/swagger-ui-dist/swagger-ui-standalone-preset.js", "./node_modules/swagger-ui-dist/swagger-ui.css"],
+    "/docs/**": ["./node_modules/swagger-ui-dist/swagger-ui-bundle.js", "./node_modules/swagger-ui-dist/swagger-ui-standalone-preset.js", "./node_modules/swagger-ui-dist/swagger-ui.css"],
+  },
   // Запрет индексации задаётся мета-тегом и robots.txt — оба читают INDEXING при запуске, а не при сборке.
   async headers() {
     return [{ source: "/:path*", headers: [
